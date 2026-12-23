@@ -800,3 +800,5 @@ body:has(.home) .nav { position: sticky; top: 0; background: var(--lime); border
 /* the older rule for spans in headings must not swap the painted lettering, and the routes must not widen the page */
 .home :is(h1, h2, h3) span { font-family: inherit; }
 .home { overflow-x: clip; }
+
+/* room for the comma above the next line */ .home h1 { line-height: 1.05; }

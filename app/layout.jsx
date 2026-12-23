@@ -19,6 +19,14 @@ const generalSans = localFont({
 	variable: "--font-general",
 });
 
+// Big Shoulders Display (Patric King, OFL), self-hosted: the lettering painted on the containers
+const shoulders = localFont({
+	src: "../public/fonts/upload-f2030114a0386a7d.woff2",
+	weight: "800",
+	display: "swap",
+	variable: "--font-shoulders",
+});
+
 const firaCode = Fira_Code({
 	subsets: ["latin"],
 	weight: ["400", "500", "600", "700"],
@@ -74,7 +82,7 @@ const jsonLd = {
 
 export default function RootLayout({ children }) {
 	return (
-		<html lang="en" className={`${generalSans.variable} ${firaCode.variable}`}>
+		<html lang="en" className={`${generalSans.variable} ${shoulders.variable} ${firaCode.variable}`}>
 			<body className="relative">
 				<script
 					type="application/ld+json"

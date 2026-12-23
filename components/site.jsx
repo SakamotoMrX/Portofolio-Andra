@@ -1,68 +1,16 @@
 // Copyright (C) 2025 Andra (SakamotoMrX)
-// pieces the home page and the work page share
+// pieces the home page, the work page and the project pages share
 "use client";
-import { Fragment, useEffect, useRef, useState } from "react";
-import { motion, useScroll, useTransform } from "framer-motion";
+import { useEffect, useState } from "react";
 import Image from "next/image";
+import Link from "next/link";
 
 import data from "@/json/data.json";
-import { Magnet, useCalm } from "@/components/motion";
+import { paint } from "@/data/paint.mjs";
 
 export const projects = data.Projects.filter((p) => p.show);
+export const bySlug = Object.fromEntries(projects.map((p) => [p.slug, p]));
 export const MAIL = "mailto:andrahijati@gmail.com?subject=Internship%20for%20Andra";
-
-export const EASE = [0.23, 1, 0.32, 1];
-export const HIDDEN = { opacity: 0, y: 14, filter: "blur(10px)" };
-export const SHOWN = { opacity: 1, y: 0, filter: "blur(0px)" };
-const ONCE = { once: true, amount: 0.3 };
-
-// each word arrives out of a blur, one after another
-export function Words({ text, as = "h2", delay = 0, mount, ...rest }) {
-  const Tag = as;
-  return (
-    <Tag {...rest}>
-      {text.split(" ").map((w, i) => (
-        <Fragment key={i}>
-          <motion.span
-            data-reveal
-            className="w"
-            initial={HIDDEN}
-            {...(mount ? { animate: SHOWN } : { whileInView: SHOWN, viewport: { once: true, amount: 0.6 } })}
-            transition={{ duration: 0.5, ease: EASE, delay: delay + i * 0.05 }}
-          >
-            {w}
-          </motion.span>{" "}
-        </Fragment>
-      ))}
-    </Tag>
-  );
-}
-
-export function Reveal({ children, i = 0, as = "div", ...rest }) {
-  const Tag = motion[as];
-  return (
-    <Tag
-      data-reveal
-      initial={{ opacity: 0, y: 24 }}
-      whileInView={{ opacity: 1, y: 0 }}
-      viewport={ONCE}
-      transition={{ duration: 0.6, ease: EASE, delay: i * 0.07 }}
-      {...rest}
-    >
-      {children}
-    </Tag>
-  );
-}
-
-// pictures are shown whole and still; the motion belongs to the type and the interface around them
-export function Shot({ src, alt, w, h, sizes, priority, as: Tag = "div", children, ...rest }) {
-  return (
-    <Tag className="shot" {...rest}>
-      <Image src={src} alt={alt} width={w} height={h} sizes={sizes} priority={priority} />
-      {children}
-    </Tag>
-  );
-}
 
 // shortcut: a no-cors fetch only proves the host answered, not that it returned 200; upgrade to a server-side check if a real status code is needed.
 async function ping(url) {
@@ -75,33 +23,6 @@ async function ping(url) {
   }
 }
 
-export function Status({ s }) {
-  return (
-    <span className="status small" data-state={s?.state}>
-      <i aria-hidden="true" />
-      {!s ? "Checking" : s.state === "up" ? `Online, ${s.ms} ms` : "Not responding"}
-    </span>
-  );
-}
-
-export function Card({ p, s, feature, active }) {
-  return (
-    <Reveal as="article" className={feature ? "card field" : "card"} data-active={active}>
-      <Shot as="a" href={p.preview} target="_blank" rel="noopener noreferrer" src={p.thumbnail} alt={`${p.title}, the live site`} w={2880} h={1800} sizes="(max-width: 760px) 100vw, 60vw" />
-      <div className="meta">
-        <h3>
-          <a href={p.preview} target="_blank" rel="noopener noreferrer">
-            {p.title}
-          </a>
-        </h3>
-        <Status s={s} />
-        <p>{p.desc[0]}</p>
-        <p className="small muted">{p.tech.join(", ")}</p>
-      </div>
-    </Reveal>
-  );
-}
-
 // every listed site, pinged once from the visitor's browser
 export function useStatus() {
   const [status, setStatus] = useState({});
@@ -111,84 +32,123 @@ export function useStatus() {
   const checked = Object.values(status);
   const up = checked.filter((s) => s.state === "up").length;
   const done = checked.length === projects.length;
-  return { status, up, done, online: done ? `${up} of ${projects.length} sites online now` : "Checking the sites" };
+  const [slug, latest] = Object.entries(status).at(-1) ?? [];
+  const line = latest && (latest.state === "up" ? `[OK] ${bySlug[slug].title}, ${latest.ms} ms` : `[--] ${bySlug[slug].title}, not responding`);
+  return { status, up, done, online: done ? `${up} of ${projects.length} sites online now` : line || "Checking the sites" };
 }
 
-// the footer name's letters start spread apart and gather as the footer arrives (after Marina Rachello, bleibtgleich)
-function useNameSpread(ref) {
-  const { scrollYProgress } = useScroll({ target: ref, offset: ["start end", "end end"] });
-  return [useTransform(scrollYProgress, [0, 1], ["0.12em", "-0.06em"]), useTransform(scrollYProgress, [0, 1], ["30%", "0%"]), useTransform(scrollYProgress, [0, 0.3], [0.12, 0])];
-}
-
-// the ask and the lime ground that close both pages
-export function Close() {
-  const ref = useRef(null);
-  const reduce = useCalm();
-  const { scrollYProgress } = useScroll({ target: ref, offset: ["start end", "start 0.35"] });
-  const y = useTransform(scrollYProgress, [0, 1], [80, 0]);
-  const scale = useTransform(scrollYProgress, [0, 1], [0.94, 1]);
-  const footRef = useRef(null);
-  const [spread, nameY, cornerFade] = useNameSpread(footRef);
-  // the corner names step aside while a bare section with large type of its own crosses the bottom of the screen
-  const [overText, setOverText] = useState(false);
-  useEffect(() => {
-    const walls = document.querySelectorAll(".marquee");
-    if (!walls.length) return;
-    const seen = new Set();
-    const io = new IntersectionObserver(
-      (es) => {
-        es.forEach((e) => (e.isIntersecting ? seen.add(e.target) : seen.delete(e.target)));
-        setOverText(seen.size > 0);
-      },
-      { rootMargin: "-80% 0px 0px 0px" },
-    );
-    walls.forEach((w) => io.observe(w));
-    return () => io.disconnect();
-  }, []);
+export function Status({ s }) {
   return (
-    <>
-      <section id="contact" className="cta" ref={ref}>
-        <div className="field">
-          <motion.div className="sheet" style={reduce ? undefined : { y, scale }}>
-            <Words text="Looking for an intern?" />
-            <div>
-              <p>I&apos;m looking for an internship in DevOps, system administration or web development. Email me and I&apos;ll reply with anything you need.</p>
-              <div className="actions">
-                <Magnet>
-                  <a className="btn" href={MAIL}>
-                    Email Andra
-                  </a>
-                </Magnet>
-              </div>
-            </div>
-          </motion.div>
-        </div>
-      </section>
+    <span className="status small" data-state={s?.state}>
+      <i aria-hidden="true" />
+      {!s ? "Checking" : s.state === "up" ? `Online, ${s.ms} ms` : "Not responding"}
+    </span>
+  );
+}
 
-      {/* the name split to the two bottom corners, faint, for the length of the page (after bleibtgleich, Dragonfly) */}
-      <p className="corners" aria-hidden="true" data-hidden={overText}>
-        <motion.span style={{ opacity: cornerFade }}>Andra</motion.span>
-        <motion.span style={{ opacity: cornerFade }}>DevOps</motion.span>
-      </p>
-      <footer className="foot" ref={footRef}>
-        <ul className="links">
-          <li><a href="mailto:andrahijati@gmail.com">andrahijati@gmail.com</a></li>
-          <li><a href="https://github.com/SakamotoMrX" target="_blank" rel="noopener noreferrer">GitHub</a></li>
-          <li><a href="https://www.instagram.com/andrahijati" target="_blank" rel="noopener noreferrer">Instagram</a></li>
-          <li><a href="https://web.facebook.com/andra.nugroho.921" target="_blank" rel="noopener noreferrer">Facebook</a></li>
-        </ul>
-        <motion.p className="name" data-name="Andra" aria-hidden="true" style={reduce ? undefined : { letterSpacing: spread, y: nameY }} initial="hide" whileInView="show" viewport={{ once: true, amount: 0.4 }}>
-          {"Andra".split("").map((c, i) => (
-            <motion.span key={i} data-reveal variants={{ hide: { y: "100%" }, show: { y: 0 } }} transition={{ duration: 0.8, ease: EASE, delay: i * 0.06 }}>
-              {c}
-            </motion.span>
-          ))}
-        </motion.p>
-        <div className="bottom small">
-          <span>Junior DevOps</span>
-          <span>Bogor, {new Date().getFullYear()}</span>
+export function Arrow() {
+  return (
+    <svg className="arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M7 17L17 7M9 7h8v8" />
+    </svg>
+  );
+}
+
+export function Shot({ src, alt, w, h, sizes, priority }) {
+  return (
+    <span className="shot">
+      <Image src={src} alt={alt} width={w} height={h} sizes={sizes} priority={priority} />
+    </span>
+  );
+}
+
+// one shipped site as a shipping container; its light is the site's real answer to this visitor
+// i is its turn in the opening, when the crane sets the yard down
+export function Box({ p, s, i }) {
+  return (
+    <a className="box side" style={{ ...paint(p.slug), "--i": i }} href={p.preview} target="_blank" rel="noopener noreferrer">
+      <span className="marks small">
+        <span>{p.tech.join(", ")}</span>
+        <Status s={s} />
+      </span>
+      <span className="name">{p.title}</span>
+    </a>
+  );
+}
+
+// a site on the home page: the whole width is one container's side, with the site on it
+export function Bay({ p, s }) {
+  return (
+    <article className="bay side" style={paint(p.slug)}>
+      <div className="wrap">
+        <div>
+          <h3 className="name">{p.title}</h3>
+          <p className="lead">{p.desc[0]}</p>
+          <p className="marks small">
+            <span>{p.tech.join(", ")}</span>
+            <Status s={s} />
+          </p>
+          <a className="btn paint" href={p.preview} target="_blank" rel="noopener noreferrer">
+            Open the live site
+            <Arrow />
+          </a>
         </div>
-      </footer>
-    </>
+        <Shot src={p.thumbnail} alt={`${p.title}, the live site`} w={2880} h={1800} sizes="(max-width: 960px) 100vw, 56vw" />
+      </div>
+    </article>
+  );
+}
+
+// a site on the work page: its container, opened
+export function Unit({ p, s }) {
+  return (
+    <article className="unit">
+      <Box p={p} s={s} />
+      <Shot src={p.thumbnail} alt={`${p.title}, the live site`} w={2880} h={1800} sizes="(max-width: 760px) 100vw, 33vw" />
+      <p>{p.desc[0]}</p>
+    </article>
+  );
+}
+
+const LINKS = [
+  ["GitHub", "https://github.com/SakamotoMrX"],
+  ["Instagram", "https://www.instagram.com/andrahijati"],
+  ["Facebook", "https://web.facebook.com/andra.nugroho.921"],
+];
+
+// the ask on one last container, and the quay it stands on
+export function Close() {
+  return (
+    <footer id="contact" className="close">
+      <div className="ask-side side" style={paint("docker")}>
+        <div className="wrap">
+          <h2>Looking for an intern?</h2>
+          <div>
+            <p className="lead">I&apos;m looking for an internship in DevOps, system administration or web development. Email me and I&apos;ll reply with anything you need.</p>
+            <a className="btn paint" href={MAIL}>
+              Email Andra
+            </a>
+          </div>
+        </div>
+      </div>
+      <div className="foot wrap small">
+        <span>Andra, junior DevOps. Bogor, {new Date().getFullYear()}</span>
+        <ul>
+          <li>
+            <a href="mailto:andrahijati@gmail.com">andrahijati@gmail.com</a>
+          </li>
+          {LINKS.map(([label, href]) => (
+            <li key={label}>
+              <a href={href} target="_blank" rel="noopener noreferrer">
+                {label}
+              </a>
+            </li>
+          ))}
+          <li>
+            <Link href="/projects">Work</Link>
+          </li>
+        </ul>
+      </div>
+    </footer>
   );
 }
